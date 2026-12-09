@@ -6,6 +6,8 @@ import time
 import json
 import random
 import asyncio
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import requests
 import urllib3
 import binascii
@@ -22,6 +24,22 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 ACCOUNTS_FILE    = "accounts.txt"      # uid:password প্রতি লাইনে
 RELEASE_VERSION  = "OB55"
 # ──────────────────────────────────────────────────────────────────────────────
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format, *args):
+        pass
+
+
+def start_keep_alive():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
 # ════════════════════════════════════════════════════════
@@ -139,7 +157,7 @@ def parse_pb(data):
 
 def enc(k, i, p):
     pl = 16 - (len(p) % 16)
-    return AES.new(k, AES.MODE_CBC, i).encrypt(p + bytes([p1]) * p1)
+    return AES.new(k, AES.MODE_CBC, i).encrypt(p + bytes([pl]) * pl)
 
 
 def enc_hex(data):
@@ -470,7 +488,6 @@ async def start_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"📦 Loaded accounts: {total}\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "📢 Creator: @spydey_who",
-        
     )
 
 
@@ -484,7 +501,6 @@ async def help_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "/like 10397520851\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
         "📢 @spydey_who",
-        
     )
 
 
@@ -497,7 +513,6 @@ async def accounts_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"✅ মোট accounts: {len(accounts)}\n"
         f"📄 File: {ACCOUNTS_FILE}\n"
         f"━━━━━━━━━━━━━━━━━━━━",
-        
     )
 
 
@@ -508,7 +523,6 @@ async def like_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(
             "❌ ব্যবহার:\n/like <target_uid>\n\n"
             "📌 উদাহরণ:\n/like 10397520851",
-            
         )
         return
 
@@ -517,7 +531,6 @@ async def like_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not target_uid.isdigit():
         await update.message.reply_text(
             "❌ Target UID শুধু সংখ্যা হতে হবে।",
-            
         )
         return
 
@@ -527,7 +540,6 @@ async def like_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             "📄 accounts.txt ফাইলে এরকম করে account যোগ করুন:\n"
             "uid:password\n"
             "uid:password",
-            
         )
         return
 
@@ -535,7 +547,6 @@ async def like_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         f"⏳ লাইক পাঠানো হচ্ছে...\n"
         f"🎯 Target: {target_uid}\n"
         f"_অপেক্ষা করুন..._",
-        
     )
 
     loop = asyncio.get_event_loop()
@@ -560,7 +571,6 @@ async def like_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"━━━━━━━━━━━━━━━━━━━━\n"
             f"🤖 Powered by @spydey_who\n"
             f"📢 @spydey_who",
-            
         )
     else:
         await loading.edit_text(
@@ -574,7 +584,6 @@ async def like_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             f"• Server সমস্যা\n"
             f"━━━━━━━━━━━━━━━━━━━━\n"
             f"📢 @spydey_who",
-            
         )
 
 
@@ -583,12 +592,13 @@ async def like_command(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 # ════════════════════════════════════════════════════════
 
 async def main():
+    start_keep_alive()
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start",    start_command))
     app.add_handler(CommandHandler("help",     help_command))
     app.add_handler(CommandHandler("like",     like_command))
     app.add_handler(CommandHandler("accounts", accounts_command))
-    print("🤖 FF Like Bot চালু হচ্ছে...")
+    print("🤖 SPYDEY LIKE চালু হচ্ছে...")
     async with app:
         await app.start()
         await app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
